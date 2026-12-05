@@ -11,6 +11,9 @@ export const blogConfig = {
     { platform: "rss", url: "/rss.xml" },
   ],
   navLinks: [],
+  music: {
+    playlistId: "7368197244",
+  },
   icons: {
     faviconSvg: "/favicon.svg",
     faviconIco: "/favicon.ico",

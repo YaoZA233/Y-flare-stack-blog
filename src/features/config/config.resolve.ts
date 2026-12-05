@@ -52,6 +52,10 @@ export function resolveSiteConfig(
     description: config?.site?.description ?? blogConfig.description,
     social: migrateSocial(config?.site?.social),
     navLinks: normalizeNavLinks(config?.site?.navLinks),
+    music: {
+      playlistId:
+        config?.site?.music?.playlistId ?? blogConfig.music.playlistId,
+    },
     icons: {
       faviconSvg:
         config?.site?.icons?.faviconSvg || blogConfig.icons.faviconSvg,

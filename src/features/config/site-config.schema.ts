@@ -86,6 +86,42 @@ function createSiteTextFormSchema(max: number, messages: Messages) {
     .max(max, messages.settings_site_validation_too_long({ max }));
 }
 
+function extractNeteasePlaylistId(value: string) {
+  if (/^\d{1,20}$/.test(value)) return value;
+
+  try {
+    const url = new URL(value);
+    if (url.hostname !== "music.163.com") return value;
+
+    const fragment = url.hash.split("?");
+    const isPlaylistUrl =
+      url.pathname === "/playlist" || fragment[0] === "#/playlist";
+    if (!isPlaylistUrl) return value;
+
+    const fragmentId = new URLSearchParams(fragment[1] ?? "").get("id");
+    return url.searchParams.get("id") ?? fragmentId ?? value;
+  } catch {
+    return value;
+  }
+}
+
+export function createNeteasePlaylistIdFormSchema(
+  messages: Pick<Messages, "settings_site_music_validation_playlist">,
+) {
+  return z
+    .string()
+    .trim()
+    .transform(extractNeteasePlaylistId)
+    .pipe(
+      z
+        .string()
+        .regex(
+          /^\d{1,20}$/,
+          messages.settings_site_music_validation_playlist(),
+        ),
+    );
+}
+
 function createAssetRefSchema() {
   return z.string().refine((value) => value === "" || value.startsWith("/"), {
     message: "Please enter a root-relative path",
@@ -204,6 +240,9 @@ export const FullSiteConfigSchema = z.object({
   description: createSiteTextSchema(300),
   social: z.array(SocialLinkSchema),
   navLinks: z.array(NavLinkSchema).max(NAV_LINKS_MAX),
+  music: z.object({
+    playlistId: z.string().regex(/^\d{1,20}$/),
+  }),
   icons: z.object({
     faviconSvg: createAssetPathSchema(),
     faviconIco: createAssetPathSchema(),
@@ -224,6 +263,11 @@ export function createSiteConfigInputFormSchema(messages: Messages) {
     description: createSiteTextFormSchema(300, messages).optional(),
     social: z.array(SocialLinkSchema).optional(),
     navLinks: createNavLinksFormSchema(messages).optional(),
+    music: z
+      .object({
+        playlistId: createNeteasePlaylistIdFormSchema(messages).optional(),
+      })
+      .optional(),
     icons: z
       .object({
         faviconSvg: createOptionalAssetPathFormSchema(messages).optional(),
@@ -248,6 +292,14 @@ export const SiteConfigInputSchema = z.object({
   description: createSiteTextSchema(300).optional(),
   social: z.array(SocialLinkSchema).optional(),
   navLinks: z.array(NavLinkSchema).max(NAV_LINKS_MAX).optional(),
+  music: z
+    .object({
+      playlistId: z
+        .string()
+        .regex(/^\d{1,20}$/)
+        .optional(),
+    })
+    .optional(),
   icons: z
     .object({
       faviconSvg: createOptionalAssetPathSchema().optional(),

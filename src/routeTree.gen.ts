@@ -53,6 +53,7 @@ import { Route as AdminSettingsMutedUsersRouteImport } from './routes/admin/sett
 import { Route as AdminSettingsNotificationsRouteImport } from './routes/admin/settings/notifications'
 import { Route as AdminSettingsSiteRouteImport } from './routes/admin/settings/site'
 import { Route as ApiAuthSplatRouteImport } from './routes/api.auth.$'
+import { Route as ApiNeteaseSplatRouteImport } from './routes/api/netease/$'
 import { Route as AdminPostsEditIdRouteRouteImport } from './routes/admin/posts/edit.$id/route'
 import { Route as AdminPostsEditIdIndexRouteImport } from './routes/admin/posts/edit.$id/index'
 import { Route as AdminPostsEditIdHistoryRouteImport } from './routes/admin/posts/edit.$id/history'
@@ -279,6 +280,11 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   path: '/$',
   getParentRoute: () => ApiAuthRoute,
 } as any)
+const ApiNeteaseSplatRoute = ApiNeteaseSplatRouteImport.update({
+  id: '/api/netease/$',
+  path: '/api/netease/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminPostsEditIdRouteRoute = AdminPostsEditIdRouteRouteImport.update({
   id: '/edit/$id',
   path: '/edit/$id',
@@ -339,6 +345,7 @@ export interface FileRoutesByFullPath {
   '/admin/settings/notifications': typeof AdminSettingsNotificationsRoute
   '/admin/settings/site': typeof AdminSettingsSiteRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/netease/$': typeof ApiNeteaseSplatRoute
   '/admin/friend-links/': typeof AdminFriendLinksIndexRoute
   '/admin/media/': typeof AdminMediaIndexRoute
   '/admin/posts/': typeof AdminPostsIndexRoute
@@ -383,6 +390,7 @@ export interface FileRoutesByTo {
   '/admin/settings/notifications': typeof AdminSettingsNotificationsRoute
   '/admin/settings/site': typeof AdminSettingsSiteRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/netease/$': typeof ApiNeteaseSplatRoute
   '/admin/friend-links': typeof AdminFriendLinksIndexRoute
   '/admin/media': typeof AdminMediaIndexRoute
   '/admin/posts': typeof AdminPostsIndexRoute
@@ -433,6 +441,7 @@ export interface FileRoutesById {
   '/admin/settings/notifications': typeof AdminSettingsNotificationsRoute
   '/admin/settings/site': typeof AdminSettingsSiteRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/netease/$': typeof ApiNeteaseSplatRoute
   '/admin/friend-links/': typeof AdminFriendLinksIndexRoute
   '/admin/media/': typeof AdminMediaIndexRoute
   '/admin/posts/': typeof AdminPostsIndexRoute
@@ -482,6 +491,7 @@ export interface FileRouteTypes {
     | '/admin/settings/notifications'
     | '/admin/settings/site'
     | '/api/auth/$'
+    | '/api/netease/$'
     | '/admin/friend-links/'
     | '/admin/media/'
     | '/admin/posts/'
@@ -526,6 +536,7 @@ export interface FileRouteTypes {
     | '/admin/settings/notifications'
     | '/admin/settings/site'
     | '/api/auth/$'
+    | '/api/netease/$'
     | '/admin/friend-links'
     | '/admin/media'
     | '/admin/posts'
@@ -575,6 +586,7 @@ export interface FileRouteTypes {
     | '/admin/settings/notifications'
     | '/admin/settings/site'
     | '/api/auth/$'
+    | '/api/netease/$'
     | '/admin/friend-links/'
     | '/admin/media/'
     | '/admin/posts/'
@@ -599,6 +611,7 @@ export interface RootRouteChildren {
   ApiAuthRoute: typeof ApiAuthRouteWithChildren
   ApiSendRoute: typeof ApiSendRoute
   ImagesSplatRoute: typeof ImagesSplatRoute
+  ApiNeteaseSplatRoute: typeof ApiNeteaseSplatRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -911,6 +924,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof ApiAuthRoute
     }
+    '/api/netease/$': {
+      id: '/api/netease/$'
+      path: '/api/netease/$'
+      fullPath: '/api/netease/$'
+      preLoaderRoute: typeof ApiNeteaseSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/posts/edit/$id': {
       id: '/admin/posts/edit/$id'
       path: '/edit/$id'
@@ -1106,6 +1126,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAuthRoute: ApiAuthRouteWithChildren,
   ApiSendRoute: ApiSendRoute,
   ImagesSplatRoute: ImagesSplatRoute,
+  ApiNeteaseSplatRoute: ApiNeteaseSplatRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

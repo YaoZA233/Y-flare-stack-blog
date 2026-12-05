@@ -5,6 +5,7 @@ import {
 } from "@/features/categories/components/category-cloud";
 import { Tags, TagsSkeleton } from "@/features/tags/components/tag-cloud";
 import { cn } from "@/lib/utils";
+import { NeteasePlaylist } from "./netease-playlist";
 import { Profile } from "./profile";
 
 export function Sidebar({ className }: { className?: string }) {
@@ -16,6 +17,7 @@ export function Sidebar({ className }: { className?: string }) {
       >
         <Profile />
       </div>
+      <NeteasePlaylist />
       <div className="sticky top-4 flex flex-col gap-4">
         <div
           className="fuwari-onload-animation"

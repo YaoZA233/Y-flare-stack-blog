@@ -12,7 +12,11 @@ import {
   resolveSiteConfig,
   resolveSystemConfig,
 } from "@/features/config/config.resolve";
-import type { SiteConfig } from "@/features/config/config.schema";
+import {
+  decryptNeteaseCookie,
+  encryptNeteaseCookie,
+} from "@/features/config/netease-cookie";
+import type { SiteConfig, SystemConfig } from "@/features/config/config.schema";
 import * as ConfigRepo from "@/features/config/data/config.data";
 import * as Storage from "@/features/media/data/media.storage";
 import {
@@ -24,6 +28,7 @@ import type {
   WebhookEndpoint,
   WebhookProvider,
 } from "@/features/webhook/webhook.schema";
+import { serverEnv } from "@/lib/env/server.env";
 
 type UpdateNotifications = Extract<
   UpdateConfigSection,
@@ -42,6 +47,16 @@ export async function getSiteConfig(
   const config = await getSystemConfig(context);
   return resolveSiteConfig(config);
 }
+export async function getNeteaseCookie(
+  context: DbContext & { executionCtx: ExecutionContext },
+) {
+  const { netease } = await getSystemConfig(context);
+  if (!netease?.cookieCiphertext) return "";
+  return decryptNeteaseCookie(
+    netease.cookieCiphertext,
+    serverEnv(context.env).BETTER_AUTH_SECRET,
+  );
+}
 
 export async function getAdminConfig(
   context: DbContext,
@@ -53,9 +68,10 @@ function redactSnapshot(
   snapshot: Awaited<ReturnType<typeof ConfigRepo.getConfigSnapshot>>,
 ): AdminConfigSnapshot {
   const config = snapshot.config;
+  const { netease, ...safeConfig } = config;
   return {
     config: {
-      ...config,
+      ...safeConfig,
       email: {
         host: config.email?.host,
         port: config.email?.port,
@@ -80,6 +96,7 @@ function redactSnapshot(
     secrets: {
       emailPasswordConfigured: !!config.email?.password,
       webhookSecretConfigured: !!config.notification?.webhook?.secret,
+      neteaseCookieConfigured: !!netease?.cookieCiphertext,
     },
     schemaVersion: 1,
   };
@@ -132,27 +149,45 @@ export async function updateSystemConfig(
         : current.notificationRevision;
     if (revision !== data.expectedRevision)
       throw new ORPCError("CONFIG_CONFLICT", { status: 409 });
-    const nextConfig =
-      data.section === "site"
-        ? resolveSystemConfig({ ...current.config, site: data.site })
-        : resolveSystemConfig({
-            ...current.config,
-            email: {
-              ...data.email,
-              password: changeSecret(
-                current.config.email?.password,
-                data.secrets.emailPassword,
-              ),
-            },
-            notification: {
-              ...data.notification,
-              webhook: nextWebhook(
-                current.config.notification?.webhook,
-                data.notification.webhook,
-                data.secrets.webhookSecret,
-              ),
-            },
-          });
+    let nextConfig: SystemConfig;
+    if (data.section === "site") {
+      const neteaseCookie = data.secrets?.neteaseCookie ?? {
+        action: "keep" as const,
+      };
+      const cookieCiphertext =
+        neteaseCookie.action === "replace"
+          ? await encryptNeteaseCookie(
+              neteaseCookie.value,
+              serverEnv(context.env).BETTER_AUTH_SECRET,
+            )
+          : neteaseCookie.action === "clear"
+            ? ""
+            : current.config.netease?.cookieCiphertext;
+      nextConfig = resolveSystemConfig({
+        ...current.config,
+        site: data.site,
+        netease: { ...current.config.netease, cookieCiphertext },
+      });
+    } else {
+      nextConfig = resolveSystemConfig({
+        ...current.config,
+        email: {
+          ...data.email,
+          password: changeSecret(
+            current.config.email?.password,
+            data.secrets.emailPassword,
+          ),
+        },
+        notification: {
+          ...data.notification,
+          webhook: nextWebhook(
+            current.config.notification?.webhook,
+            data.notification.webhook,
+            data.secrets.webhookSecret,
+          ),
+        },
+      });
+    }
     if (data.section === "notifications") {
       const email = nextConfig.email!;
       const endpoint = nextConfig.notification!.webhook!;

@@ -42,6 +42,11 @@ export const SystemConfigSchema = z.object({
       webhooks: z.array(legacyWebhookEndpointSchema).optional(),
     })
     .optional(),
+  netease: z
+    .object({
+      cookieCiphertext: z.string().optional(),
+    })
+    .optional(),
   site: SiteConfigInputSchema.optional(),
 });
 

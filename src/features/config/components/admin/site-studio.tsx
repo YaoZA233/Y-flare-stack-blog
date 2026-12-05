@@ -1,5 +1,7 @@
 import { useNavSort } from "./use-nav-sort";
 import { SettingsDisclosure } from "./settings-disclosure";
+import { SecretControl } from "./secret-control";
+import { useConfigEditing, type ConfigFormValues } from "./config-editing";
 import "./site-studio.css";
 import {
   ExternalLink,
@@ -86,7 +88,8 @@ function previewSrc(value: unknown): string | null {
 
 export function SiteStudio() {
   const { register, control, setValue, formState } =
-    useFormContext<SystemConfig>();
+    useFormContext<ConfigFormValues>();
+  const { secrets } = useConfigEditing();
   const title = useWatch({ control, name: "site.title" }) ?? "";
   const author = useWatch({ control, name: "site.author" }) ?? "";
   const playlistIdError = formState.errors.site?.music?.playlistId?.message;
@@ -229,6 +232,24 @@ export function SiteStudio() {
             </span>
           )}
         </label>
+        <div className="mt-4 grid gap-2">
+          <label
+            htmlFor="netease-cookie"
+            className="fuwari-text-90 text-sm font-medium"
+          >
+            {m.settings_site_music_cookie_label()}
+          </label>
+          <SecretControl
+            kind="netease"
+            stored={secrets.neteaseCookieConfigured}
+            id="netease-cookie"
+            autoComplete="new-password"
+            placeholder={m.settings_site_music_cookie_placeholder()}
+          />
+          <span className="fuwari-text-50 text-xs leading-relaxed">
+            {m.settings_site_music_cookie_help()}
+          </span>
+        </div>
       </section>
       <NavLinksEditor />
       <SettingsDisclosure

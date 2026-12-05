@@ -17,13 +17,19 @@ import { m } from "@/paraglide/messages";
 const emptySnapshot: AdminConfigSnapshot = {
   config: DEFAULT_CONFIG,
   revisions: { site: 0, notifications: 0 },
-  secrets: { emailPasswordConfigured: false, webhookSecretConfigured: false },
+  secrets: {
+    emailPasswordConfigured: false,
+    webhookSecretConfigured: false,
+    neteaseCookieConfigured: false,
+  },
   schemaVersion: 1,
 };
 const valuesOf = (snapshot: AdminConfigSnapshot): ConfigFormValues => ({
   ...snapshot.config,
   clearEmailPassword: false,
   clearWebhookSecret: false,
+  neteaseCookie: "",
+  clearNeteaseCookie: false,
 });
 const same = (a: unknown, b: unknown) =>
   JSON.stringify(a) === JSON.stringify(b);
@@ -72,7 +78,11 @@ export function useSystemConfigForm(nav: SettingsPageId | null = null) {
   const section = nav === "site" ? "site" : "notifications";
   const sectionDirty =
     section === "site"
-      ? !!dirtyFields.site
+      ? !!(
+          dirtyFields.site ||
+          dirtyFields.neteaseCookie ||
+          dirtyFields.clearNeteaseCookie
+        )
       : !!(
           dirtyFields.email ||
           dirtyFields.notification ||
@@ -86,6 +96,7 @@ export function useSystemConfigForm(nav: SettingsPageId | null = null) {
         ? {
             ...baseline,
             config: { ...baseline.config, site: incoming.config.site },
+            secrets: incoming.secrets,
             revisions: { ...baseline.revisions, site: incoming.revisions.site },
           }
         : {
@@ -109,6 +120,8 @@ export function useSystemConfigForm(nav: SettingsPageId | null = null) {
       "notification",
       "clearEmailPassword",
       "clearWebhookSecret",
+      "neteaseCookie",
+      "clearNeteaseCookie",
     ] as const) {
       if (!same(desired[field], valuesOf(next)[field]))
         methods.setValue(field, desired[field], { shouldDirty: true });
@@ -125,7 +138,12 @@ export function useSystemConfigForm(nav: SettingsPageId | null = null) {
     accept(
       result.data,
       section === "site"
-        ? { ...desired, site: incoming.site }
+        ? {
+            ...desired,
+            site: incoming.site,
+            neteaseCookie: "",
+            clearNeteaseCookie: false,
+          }
         : {
             ...desired,
             email: incoming.email,
@@ -162,6 +180,12 @@ export function useSystemConfigForm(nav: SettingsPageId | null = null) {
             section,
             expectedRevision: baseline.revisions.site,
             site: parsedSite?.success ? parsedSite.data : submitted.site,
+            secrets: {
+              neteaseCookie: secretChange(
+                submitted.neteaseCookie,
+                submitted.clearNeteaseCookie,
+              ),
+            },
           }
         : {
             section,
@@ -203,8 +227,21 @@ export function useSystemConfigForm(nav: SettingsPageId | null = null) {
       const saved = await saveSettings(parsed.data);
       const latest = methods.getValues();
       let desired = latest;
-      if (section === "site" && same(latest.site, submitted.site))
-        desired = { ...latest, site: saved.config.site };
+      if (
+        section === "site" &&
+        ["site", "neteaseCookie", "clearNeteaseCookie"].every((key) =>
+          same(
+            latest[key as keyof ConfigFormValues],
+            submitted[key as keyof ConfigFormValues],
+          ),
+        )
+      )
+        desired = {
+          ...latest,
+          site: saved.config.site,
+          neteaseCookie: "",
+          clearNeteaseCookie: false,
+        };
       if (
         section === "notifications" &&
         [
@@ -252,7 +289,10 @@ export function useSystemConfigForm(nav: SettingsPageId | null = null) {
     isDirty,
     sectionDirty,
     dirtySections: {
-      site: !!dirtyFields.site,
+      site:
+        !!dirtyFields.site ||
+        !!dirtyFields.neteaseCookie ||
+        !!dirtyFields.clearNeteaseCookie,
       notifications: !!(
         dirtyFields.email ||
         dirtyFields.notification ||

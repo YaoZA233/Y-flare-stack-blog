@@ -6,6 +6,7 @@ import {
   updateSystemConfig,
   resolveTestSecret,
   getSiteConfig,
+  getNeteaseCookie,
 } from "./service/config.service";
 import { getSystemConfig } from "./data/config.data";
 import {
@@ -99,6 +100,7 @@ describe("versioned System Config", () => {
     expect(result.secrets).toEqual({
       emailPasswordConfigured: true,
       webhookSecretConfigured: true,
+      neteaseCookieConfigured: false,
     });
     const keep = delivery(1);
     if (keep.section !== "notifications") throw new Error("Wrong fixture");
@@ -132,11 +134,40 @@ describe("versioned System Config", () => {
     expect(cleared.secrets).toEqual({
       emailPasswordConfigured: false,
       webhookSecretConfigured: false,
+      neteaseCookieConfigured: false,
     });
     expect((await getSystemConfig(context.db))?.email?.password).toBe("");
     expect(JSON.stringify(await getSiteConfig(context))).not.toContain(
       "password",
     );
+  });
+  it("encrypts, redacts, reads and clears the Netease Cookie", async () => {
+    const context = createTestContext();
+    const cookie = "MUSIC_U=fake-session; __csrf=fake-csrf";
+    const saved = await updateSystemConfig(context, {
+      section: "site",
+      expectedRevision: 0,
+      site: {},
+      secrets: { neteaseCookie: { action: "replace", value: cookie } },
+    });
+
+    expect(saved.secrets.neteaseCookieConfigured).toBe(true);
+    expect(saved.config).not.toHaveProperty("netease");
+    expect(JSON.stringify(saved)).not.toContain(cookie);
+    expect(await getNeteaseCookie(context)).toBe(cookie);
+
+    const stored = await getSystemConfig(context.db);
+    expect(stored?.netease?.cookieCiphertext).toBeTruthy();
+    expect(stored?.netease?.cookieCiphertext).not.toContain(cookie);
+
+    const cleared = await updateSystemConfig(context, {
+      section: "site",
+      expectedRevision: 1,
+      site: {},
+      secrets: { neteaseCookie: { action: "clear" } },
+    });
+    expect(cleared.secrets.neteaseCookieConfigured).toBe(false);
+    expect(await getNeteaseCookie(context)).toBe("");
   });
   it("normalizes legacy stored values before exposing or updating them", async () => {
     const context = createTestContext();

@@ -2,7 +2,9 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { Music2 } from "lucide-react";
 import { blogConfig } from "@/blog.config";
+import { Button } from "@/components/ui/button";
 import { siteConfigQuery } from "@/features/config/queries";
+import { m } from "@/paraglide/messages";
 
 const PLAYLIST_STYLE_ID = "blog-nmp-playlist-flow";
 
@@ -64,6 +66,7 @@ function installPlaylistStyles() {
 export function NeteasePlaylist() {
   const playerRef = useRef<HTMLDivElement>(null);
   const [loadError, setLoadError] = useState(false);
+  const [autoplayPrompt, setAutoplayPrompt] = useState(false);
   const stopObservingPlayer = useRef<(() => void) | null>(null);
   const { data: siteConfig } = useQuery(siteConfigQuery);
   const playlistId =
@@ -71,7 +74,9 @@ export function NeteasePlaylist() {
 
   useEffect(() => {
     let active = true;
+    let autoplayTimer: number | undefined;
     setLoadError(false);
+    setAutoplayPrompt(false);
 
     void import("netease-mini-player-v3/auto")
       .then(() => {
@@ -90,8 +95,19 @@ export function NeteasePlaylist() {
         player.setAttribute("playlist", "true");
         player.setAttribute("lyric", "true");
         player.setAttribute("autoplay", "true");
+        player.addEventListener("nmpv3:play", () => {
+          window.clearTimeout(autoplayTimer);
+          if (active) setAutoplayPrompt(false);
+        });
         playerRef.current.replaceChildren(player);
         stopObservingPlayer.current = observePlayerHeight(player);
+        autoplayTimer = window.setTimeout(() => {
+          const current = player as HTMLElement & {
+            getState?: () => { isPlaying: boolean } | null;
+          };
+          if (active && !current.getState?.()?.isPlaying)
+            setAutoplayPrompt(true);
+        }, 10_000);
       })
       .catch((error: unknown) => {
         console.error("Failed to load NeteaseMiniPlayer v3", error);
@@ -100,11 +116,26 @@ export function NeteasePlaylist() {
 
     return () => {
       active = false;
+      window.clearTimeout(autoplayTimer);
       stopObservingPlayer.current?.();
       stopObservingPlayer.current = null;
       playerRef.current?.replaceChildren();
     };
   }, [playlistId]);
+
+  const startPlayback = () => {
+    const player = playerRef.current?.querySelector("nmp-player") as
+      | (HTMLElement & {
+          play?: () => Promise<void>;
+          getState?: () => { isPlaying: boolean } | null;
+        })
+      | undefined;
+    if (!player?.play) return;
+    void player
+      .play()
+      .then(() => setAutoplayPrompt(!player.getState?.()?.isPlaying))
+      .catch(() => setAutoplayPrompt(true));
+  };
 
   return (
     <section className="fuwari-card-base min-w-0 p-4">
@@ -116,6 +147,17 @@ export function NeteasePlaylist() {
       {loadError && (
         <p className="fuwari-text-50 text-sm" role="status">
           播放器暂时无法加载。
+        </p>
+      )}
+      {autoplayPrompt && !loadError && (
+        <p
+          className="fuwari-text-50 mt-3 flex flex-wrap items-center gap-2 text-sm"
+          role="status"
+        >
+          <span>{m.settings_site_music_autoplay_blocked()}</span>
+          <Button size="sm" variant="text" onClick={startPlayback}>
+            {m.settings_site_music_autoplay_button()}
+          </Button>
         </p>
       )}
     </section>

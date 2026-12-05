@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { fetchAuthenticatedSongUrl } from "@/features/config/netease-webapi";
 
 const API_BASE_URL = "https://api.hypcvgm.top/NeteaseMiniPlayer/nmp.php/";
 const NETEASE_API_BASE_URL = "https://music.163.com";
@@ -16,8 +17,15 @@ function isNumericId(value: string | null): value is string {
   return value !== null && /^\d+$/.test(value);
 }
 
-async function getPlaylistSongs(playlistId: string) {
-  const headers = { Referer: "https://music.163.com/" };
+function musicHeaders(cookie?: string) {
+  return {
+    Referer: "https://music.163.com/",
+    ...(cookie ? { Cookie: cookie } : {}),
+  };
+}
+
+async function getPlaylistSongs(playlistId: string, cookie?: string) {
+  const headers = musicHeaders(cookie);
   const playlistUrl = new URL("/api/v6/playlist/detail", NETEASE_API_BASE_URL);
   playlistUrl.searchParams.set("id", playlistId);
 
@@ -106,7 +114,11 @@ async function getPlaylistSongs(playlistId: string) {
   return songs;
 }
 
-async function handleNeteaseRequest(request: Request, playlistId?: string) {
+async function handleNeteaseRequest(
+  request: Request,
+  playlistId?: string,
+  cookie?: string,
+) {
   const requestUrl = new URL(request.url);
   const path = requestUrl.pathname.slice("/api/netease/".length);
   const target = new URL(path, API_BASE_URL);
@@ -118,10 +130,16 @@ async function handleNeteaseRequest(request: Request, playlistId?: string) {
       }
       {
         try {
-          const songs = await getPlaylistSongs(playlistId);
+          const songs = await getPlaylistSongs(playlistId, cookie);
           return Response.json(
             { code: 200, songs },
-            { headers: { "Cache-Control": "public, max-age=300" } },
+            {
+              headers: {
+                "Cache-Control": cookie
+                  ? "private, no-store"
+                  : "public, max-age=300",
+              },
+            },
           );
         } catch (error) {
           console.error("Failed to load Netease playlist tracks", error);
@@ -134,6 +152,22 @@ async function handleNeteaseRequest(request: Request, playlistId?: string) {
         return jsonError(400, "Invalid song IDs.");
       }
       target.searchParams.set("ids", ids);
+      if (cookie) {
+        const officialUrl = new URL("/api/song/detail", NETEASE_API_BASE_URL);
+        officialUrl.searchParams.set("ids", ids);
+        const response = await fetch(officialUrl, {
+          headers: musicHeaders(cookie),
+        });
+        return new Response(response.body, {
+          status: response.status,
+          headers: {
+            ...(response.headers.get("content-type")
+              ? { "content-type": response.headers.get("content-type")! }
+              : {}),
+            "Cache-Control": "private, no-store",
+          },
+        });
+      }
       break;
     }
     case "song/url/v1": {
@@ -144,6 +178,7 @@ async function handleNeteaseRequest(request: Request, playlistId?: string) {
       }
       target.searchParams.set("id", id);
       target.searchParams.set("level", level);
+      if (cookie) return fetchAuthenticatedSongUrl(id, level, cookie);
       break;
     }
     case "lyric": {
@@ -176,21 +211,33 @@ export const Route = createFileRoute("/api/netease/$")({
         const path = new URL(request.url).pathname.slice(
           "/api/netease/".length,
         );
-        if (path !== "playlist/track/all") {
+        if (
+          path !== "playlist/track/all" &&
+          path !== "song/url/v1" &&
+          path !== "song/detail"
+        ) {
           return handleNeteaseRequest(request);
         }
 
-        const [{ createApiContext }, { getSiteConfig }] = await Promise.all([
-          import("@/lib/orpc/create-context"),
-          import("@/features/config/service/config.service"),
-        ]);
+        const [{ createApiContext }, { getNeteaseCookie, getSiteConfig }] =
+          await Promise.all([
+            import("@/lib/orpc/create-context"),
+            import("@/features/config/service/config.service"),
+          ]);
         const apiContext = createApiContext(
           request.headers,
           context.env,
           context.executionCtx,
         );
-        const playlistId = (await getSiteConfig(apiContext)).music.playlistId;
-        return handleNeteaseRequest(request, playlistId);
+        const [siteConfig, cookie] = await Promise.all([
+          getSiteConfig(apiContext),
+          getNeteaseCookie(apiContext),
+        ]);
+        return handleNeteaseRequest(
+          request,
+          siteConfig.music.playlistId,
+          cookie || undefined,
+        );
       },
     },
   },

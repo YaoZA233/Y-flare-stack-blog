@@ -23,7 +23,11 @@ beforeEach(() => {
   state.snapshot = {
     config: structuredClone(DEFAULT_CONFIG),
     revisions: { site: 2, notifications: 3 },
-    secrets: { emailPasswordConfigured: true, webhookSecretConfigured: true },
+    secrets: {
+      emailPasswordConfigured: true,
+      webhookSecretConfigured: true,
+      neteaseCookieConfigured: false,
+    },
     schemaVersion: 1,
   };
   state.save.mockReset();
@@ -87,6 +91,37 @@ it("saves the selected section and preserves the other section draft", async () 
     notifications: true,
   });
   expect(result.current.baseline.revisions.site).toBe(3);
+});
+it("submits a Netease Cookie as a replacement secret without retaining it in the form", async () => {
+  const { result } = renderHook(() => useSystemConfigForm("site"));
+  await waitFor(() => expect(result.current.baseline.revisions.site).toBe(2));
+  act(() =>
+    result.current.methods.setValue("neteaseCookie", "MUSIC_U=fake-session", {
+      shouldDirty: true,
+    }),
+  );
+  const saved = {
+    ...state.snapshot!,
+    secrets: { ...state.snapshot!.secrets, neteaseCookieConfigured: true },
+    revisions: { site: 3, notifications: 3 },
+  };
+  state.snapshot = saved;
+  state.save.mockResolvedValue(saved);
+
+  await act(async () => {
+    await result.current.onSubmit();
+  });
+
+  expect(state.save.mock.calls[0][0]).toMatchObject({
+    section: "site",
+    secrets: {
+      neteaseCookie: { action: "replace", value: "MUSIC_U=fake-session" },
+    },
+  });
+  expect(result.current.methods.getValues("neteaseCookie")).toBe("");
+  await waitFor(() =>
+    expect(result.current.baseline.secrets.neteaseCookieConfigured).toBe(true),
+  );
 });
 it("retains edits after a conflict and only discards the requested section on reload", async () => {
   const { result } = renderHook(() => useSystemConfigForm("site"));

@@ -35,6 +35,7 @@ vi.mock("@/features/config/hooks/use-system-setting", async () => {
     secrets: {
       emailPasswordConfigured: false,
       webhookSecretConfigured: false,
+      neteaseCookieConfigured: false,
     },
     schemaVersion: 1,
   };

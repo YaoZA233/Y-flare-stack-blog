@@ -13,20 +13,30 @@ export function SecretControl({
   canGenerate = false,
   ...inputProps
 }: {
-  kind: "email" | "webhook";
+  kind: "email" | "webhook" | "netease";
   stored: boolean;
   /** Offers a random value, for a signing key the admin makes up. */
   canGenerate?: boolean;
   id?: string;
+  placeholder?: string;
+  autoComplete?: string;
   "aria-invalid"?: boolean;
   "aria-required"?: boolean;
   "aria-describedby"?: string;
 }) {
   const { watch, setValue } = useFormContext<ConfigFormValues>();
   const name =
-    kind === "email" ? "email.password" : "notification.webhook.secret";
+    kind === "email"
+      ? "email.password"
+      : kind === "webhook"
+        ? "notification.webhook.secret"
+        : "neteaseCookie";
   const clearName =
-    kind === "email" ? "clearEmailPassword" : "clearWebhookSecret";
+    kind === "email"
+      ? "clearEmailPassword"
+      : kind === "webhook"
+        ? "clearWebhookSecret"
+        : "clearNeteaseCookie";
   const value = watch(name) ?? "";
   const cleared = watch(clearName);
   const [editing, setEditing] = useState(false);
@@ -115,7 +125,9 @@ export function SecretControl({
         message={
           kind === "email"
             ? m.settings_design_remove_email_hint()
-            : m.settings_design_remove_webhook_hint()
+            : kind === "webhook"
+              ? m.settings_design_remove_webhook_hint()
+              : m.settings_design_remove_netease_hint()
         }
         confirmLabel={m.settings_design_remove_secret()}
         isDanger

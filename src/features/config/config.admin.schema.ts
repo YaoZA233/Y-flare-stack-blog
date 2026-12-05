@@ -18,6 +18,26 @@ const SecretChangeSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("replace"), value: z.string().min(1) }).strict(),
   z.object({ action: z.literal("clear") }).strict(),
 ]);
+const NeteaseCookieChangeSchema = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("keep") }).strict(),
+  z
+    .object({
+      action: z.literal("replace"),
+      value: z
+        .string()
+        .trim()
+        .transform((value) => value.replace(/^cookie\s*:\s*/i, ""))
+        .pipe(
+          z
+            .string()
+            .min(1)
+            .max(16_384)
+            .refine((value) => !/[\r\n]/.test(value)),
+        ),
+    })
+    .strict(),
+  z.object({ action: z.literal("clear") }).strict(),
+]);
 const DeliveryEmailSchema = z
   .object({
     host: z.string().trim(),
@@ -68,6 +88,14 @@ export const UpdateConfigSectionSchema = z.discriminatedUnion("section", [
       section: z.literal("site"),
       expectedRevision: ConfigRevisionSchema,
       site: SiteConfigInputSchema,
+      secrets: z
+        .object({
+          neteaseCookie: NeteaseCookieChangeSchema.describe(
+            "keep retains the encrypted Netease cookie, replace encrypts the submitted Cookie header, clear removes it.",
+          ),
+        })
+        .strict()
+        .optional(),
     })
     .strict(),
   z
@@ -91,7 +119,7 @@ export const UpdateConfigSectionSchema = z.discriminatedUnion("section", [
 ]);
 export const AdminConfigSnapshotSchema = z.object({
   config: SystemConfigSchema.describe(
-    "Resolved settings. Existing email passwords and Webhook secrets are empty strings, and legacy email.apiKey is omitted. Use secrets flags for configuration status; empty response fields do not request credential removal.",
+    "Resolved settings. Saved credentials are redacted; use secrets flags for configuration status. Empty response fields do not request credential removal.",
   ),
   revisions: z.object({
     site: ConfigRevisionSchema,
@@ -100,6 +128,7 @@ export const AdminConfigSnapshotSchema = z.object({
   secrets: z.object({
     emailPasswordConfigured: z.boolean(),
     webhookSecretConfigured: z.boolean(),
+    neteaseCookieConfigured: z.boolean(),
   }),
   schemaVersion: z
     .literal(1)

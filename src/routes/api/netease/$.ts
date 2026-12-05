@@ -178,7 +178,24 @@ async function handleNeteaseRequest(
       }
       target.searchParams.set("id", id);
       target.searchParams.set("level", level);
-      if (cookie) return fetchAuthenticatedSongUrl(id, level, cookie);
+      if (cookie) {
+        try {
+          const authenticated = await fetchAuthenticatedSongUrl(
+            id,
+            level,
+            cookie,
+          );
+          if (authenticated) return authenticated;
+          console.error(
+            "Authenticated Netease song URL response had no playable URL; falling back without credentials.",
+          );
+        } catch (error) {
+          console.error(
+            "Authenticated Netease song URL request failed; falling back without credentials.",
+            error,
+          );
+        }
+      }
       break;
     }
     case "lyric": {

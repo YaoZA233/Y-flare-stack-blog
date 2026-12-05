@@ -8,14 +8,22 @@ afterEach(() => {
 it("sends authenticated song URL requests only to Netease and avoids shared caching", async () => {
   const fetchMock = vi.fn(
     async (_input: RequestInfo | URL, _init?: RequestInit) =>
-      new Response(JSON.stringify({ code: 200, data: [] }), {
-        headers: { "content-type": "application/json" },
-      }),
+      new Response(
+        JSON.stringify({
+          code: 200,
+          data: [{ id: 12345, url: "https://music.example/song.mp3" }],
+        }),
+        {
+          headers: { "content-type": "application/json" },
+        },
+      ),
   );
   vi.stubGlobal("fetch", fetchMock);
 
   const cookie = "MUSIC_U=fake-session; __csrf=fake-csrf";
   const response = await fetchAuthenticatedSongUrl("12345", "exhigh", cookie);
+  expect(response).not.toBeNull();
+  if (!response) throw new Error("Expected an authenticated song URL.");
 
   const [url, init] = fetchMock.mock.calls[0] ?? [];
   expect(url).toBeInstanceOf(URL);
@@ -33,4 +41,27 @@ it("sends authenticated song URL requests only to Netease and avoids shared cach
   expect(body.get("params")).toBeTruthy();
   expect(body.get("encSecKey")).toMatch(/^[a-f0-9]{256}$/);
   expect(response.headers.get("cache-control")).toBe("private, no-store");
+});
+
+it.each([
+  ["empty response", new Response(null)],
+  [
+    "response without a playable URL",
+    new Response(
+      JSON.stringify({ code: 200, data: [{ id: 12345, url: null }] }),
+    ),
+  ],
+])("returns null for an authenticated %s", async (_description, response) => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => response),
+  );
+
+  await expect(
+    fetchAuthenticatedSongUrl(
+      "12345",
+      "exhigh",
+      "MUSIC_U=fake-session; __csrf=fake-csrf",
+    ),
+  ).resolves.toBeNull();
 });

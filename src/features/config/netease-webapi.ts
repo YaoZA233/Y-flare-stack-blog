@@ -88,11 +88,32 @@ function readCookie(cookie: string, name: string) {
   return "";
 }
 
+function hasPlayableUrl(payload: unknown) {
+  if (
+    typeof payload !== "object" ||
+    payload === null ||
+    !("code" in payload) ||
+    payload.code !== 200 ||
+    !("data" in payload) ||
+    !Array.isArray(payload.data)
+  ) {
+    return false;
+  }
+  return payload.data.some(
+    (item) =>
+      typeof item === "object" &&
+      item !== null &&
+      "url" in item &&
+      typeof item.url === "string" &&
+      item.url.length > 0,
+  );
+}
+
 export async function fetchAuthenticatedSongUrl(
   id: string,
   level: string,
   cookie: string,
-) {
+): Promise<Response | null> {
   const csrfToken = readCookie(cookie, "__csrf");
   const encrypted = await encryptWeapi({
     ids: `[${id}]`,
@@ -116,6 +137,14 @@ export async function fetchAuthenticatedSongUrl(
       body,
     },
   );
+  if (!response.ok) return null;
+
+  const payload: unknown = await response
+    .clone()
+    .json()
+    .catch(() => null);
+  if (!hasPlayableUrl(payload)) return null;
+
   return new Response(response.body, {
     status: response.status,
     headers: {

@@ -113,3 +113,16 @@ describe("resolveSiteConfig navLinks", () => {
     ]);
   });
 });
+
+describe("resolveSiteConfig music", () => {
+  it("uses the default playlist for legacy configs", () => {
+    expect(resolveSiteConfig({}).music.playlistId).toBe("7368197244");
+  });
+
+  it("preserves the configured playlist", () => {
+    expect(
+      resolveSiteConfig({ site: { music: { playlistId: "123456" } } }).music
+        .playlistId,
+    ).toBe("123456");
+  });
+});

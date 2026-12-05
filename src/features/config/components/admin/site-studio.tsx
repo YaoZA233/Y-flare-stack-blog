@@ -85,9 +85,11 @@ function previewSrc(value: unknown): string | null {
 }
 
 export function SiteStudio() {
-  const { register, control, setValue } = useFormContext<SystemConfig>();
+  const { register, control, setValue, formState } =
+    useFormContext<SystemConfig>();
   const title = useWatch({ control, name: "site.title" }) ?? "";
   const author = useWatch({ control, name: "site.author" }) ?? "";
+  const playlistIdError = formState.errors.site?.music?.playlistId?.message;
   const banner = useWatch({ control, name: "site.theme.fuwari.homeBg" });
   const avatar = useWatch({ control, name: "site.theme.fuwari.avatar" });
   const hueRaw = useWatch({ control, name: "site.theme.fuwari.primaryHue" });
@@ -198,6 +200,35 @@ export function SiteStudio() {
           />
           <output htmlFor="theme-hue-slider">{hue}°</output>
         </div>
+      </section>
+      <section className="site-nav-section">
+        <div className="site-section-copy">
+          <h2>{m.settings_site_music_title()}</h2>
+          <p>{m.settings_site_music_hint()}</p>
+        </div>
+        <label className="mt-4 grid gap-2">
+          <span className="fuwari-text-90 text-sm font-medium">
+            {m.settings_site_music_playlist_label()}
+          </span>
+          <Input
+            id="netease-playlist-id"
+            {...register("site.music.playlistId")}
+            placeholder={m.settings_site_music_playlist_placeholder()}
+            aria-invalid={Boolean(playlistIdError)}
+            aria-describedby="netease-playlist-help"
+          />
+          <span
+            id="netease-playlist-help"
+            className="fuwari-text-50 text-xs leading-relaxed"
+          >
+            {m.settings_site_music_playlist_help()}
+          </span>
+          {playlistIdError && (
+            <span className="text-sm text-destructive" role="alert">
+              {playlistIdError}
+            </span>
+          )}
+        </label>
       </section>
       <NavLinksEditor />
       <SettingsDisclosure

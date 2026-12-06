@@ -123,6 +123,63 @@ export async function fetchAuthenticatedSongUrl(
   cookie: string,
 ): Promise<Response | null> {
   const normalizedCookie = normalizeCookie(cookie);
+  if (id === "1309915266") {
+    try {
+      const accountRequest = await encryptWeapi({
+        csrf_token: normalizedCookie.csrfToken,
+      });
+      const accountResponse = await fetch(
+        new URL("/weapi/w/nuser/account/get", NETEASE_ORIGIN),
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/x-www-form-urlencoded",
+            Cookie: normalizedCookie.cookie,
+            Origin: NETEASE_ORIGIN,
+            Referer: `${NETEASE_ORIGIN}/`,
+            "User-Agent":
+              "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+          },
+          body: new URLSearchParams(accountRequest),
+        },
+      );
+      const accountPayload: unknown = await accountResponse
+        .json()
+        .catch(() => null);
+      const account =
+        typeof accountPayload === "object" &&
+        accountPayload !== null &&
+        "account" in accountPayload &&
+        typeof accountPayload.account === "object" &&
+        accountPayload.account !== null
+          ? accountPayload.account
+          : null;
+      const profile =
+        typeof accountPayload === "object" &&
+        accountPayload !== null &&
+        "profile" in accountPayload &&
+        typeof accountPayload.profile === "object" &&
+        accountPayload.profile !== null
+          ? accountPayload.profile
+          : null;
+      console.info("Netease account diagnostic", {
+        status: accountResponse.status,
+        code:
+          typeof accountPayload === "object" &&
+          accountPayload !== null &&
+          "code" in accountPayload
+            ? accountPayload.code
+            : null,
+        hasAccount: account !== null,
+        accountVipType:
+          account && "vipType" in account ? account.vipType : null,
+        profileVipType:
+          profile && "vipType" in profile ? profile.vipType : null,
+      });
+    } catch {
+      console.info("Netease account diagnostic", { requestFailed: true });
+    }
+  }
   const encrypted = await encryptWeapi({
     ids: `[${id}]`,
     level,

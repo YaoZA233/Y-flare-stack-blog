@@ -117,6 +117,15 @@ function hasPlayableUrl(payload: unknown) {
   );
 }
 
+function diagnosticPayloadShape(payload: unknown) {
+  if (payload === null) return { payloadType: "null", payloadKeys: [] };
+  if (Array.isArray(payload))
+    return { payloadType: "array", payloadKeys: [] };
+  if (typeof payload !== "object")
+    return { payloadType: typeof payload, payloadKeys: [] };
+  return { payloadType: "object", payloadKeys: Object.keys(payload) };
+}
+
 export async function fetchAuthenticatedSongUrl(
   id: string,
   level: string,
@@ -170,6 +179,8 @@ export async function fetchAuthenticatedSongUrl(
             .some((part) => part.startsWith("MUSIC_U=")),
           hasCsrfToken: Boolean(normalizedCookie.csrfToken),
           status: accountResponse.status,
+          contentType: accountResponse.headers.get("content-type"),
+          ...diagnosticPayloadShape(accountPayload),
           code:
             typeof accountPayload === "object" &&
             accountPayload !== null &&
@@ -241,6 +252,8 @@ export async function fetchAuthenticatedSongUrl(
       JSON.stringify({
         diagnostic: "Netease song URL diagnostic",
         status: response.status,
+        contentType: response.headers.get("content-type"),
+        ...diagnosticPayloadShape(payload),
         code:
           typeof payload === "object" &&
           payload !== null &&

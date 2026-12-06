@@ -32,6 +32,9 @@ it("sends authenticated song URL requests only to Netease and avoids shared cach
     "https://music.163.com/weapi/song/enhance/player/url/v1",
   );
   expect(new Headers(init?.headers).get("cookie")).toBe(cookie);
+  expect(new Headers(init?.headers).get("origin")).toBe(
+    "https://music.163.com",
+  );
   expect(new Headers(init?.headers).get("referer")).toBe(
     "https://music.163.com/",
   );
@@ -41,6 +44,31 @@ it("sends authenticated song URL requests only to Netease and avoids shared cach
   expect(body.get("params")).toBeTruthy();
   expect(body.get("encSecKey")).toMatch(/^[a-f0-9]{256}$/);
   expect(response.headers.get("cache-control")).toBe("private, no-store");
+});
+
+it("deduplicates Cookie names and uses the last CSRF token", async () => {
+  const fetchMock = vi.fn(
+    async (_input: RequestInfo | URL, _init?: RequestInit) =>
+      new Response(
+        JSON.stringify({
+          code: 200,
+          data: [{ id: 12345, url: "https://music.example/song.mp3" }],
+        }),
+        { headers: { "content-type": "application/json" } },
+      ),
+  );
+  vi.stubGlobal("fetch", fetchMock);
+
+  await fetchAuthenticatedSongUrl(
+    "12345",
+    "exhigh",
+    "MUSIC_U=fake-session; __csrf=stale-token; __csrf=current-token",
+  );
+
+  const [, init] = fetchMock.mock.calls[0] ?? [];
+  expect(new Headers(init?.headers).get("cookie")).toBe(
+    "MUSIC_U=fake-session; __csrf=current-token",
+  );
 });
 
 it.each([

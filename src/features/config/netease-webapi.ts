@@ -79,13 +79,21 @@ async function encryptWeapi(data: Record<string, string | boolean>) {
   };
 }
 
-function readCookie(cookie: string, name: string) {
+function normalizeCookie(cookie: string) {
+  const values = new Map<string, string>();
   for (const part of cookie.split(";")) {
     const separator = part.indexOf("=");
-    if (separator < 0 || part.slice(0, separator).trim() !== name) continue;
-    return part.slice(separator + 1).trim();
+    if (separator < 0) continue;
+    const name = part.slice(0, separator).trim();
+    if (!name) continue;
+    values.set(name, part.slice(separator + 1).trim());
   }
-  return "";
+  return {
+    cookie: Array.from(values, ([name, value]) => `${name}=${value}`).join(
+      "; ",
+    ),
+    csrfToken: values.get("__csrf") ?? "",
+  };
 }
 
 function hasPlayableUrl(payload: unknown) {
@@ -114,12 +122,12 @@ export async function fetchAuthenticatedSongUrl(
   level: string,
   cookie: string,
 ): Promise<Response | null> {
-  const csrfToken = readCookie(cookie, "__csrf");
+  const normalizedCookie = normalizeCookie(cookie);
   const encrypted = await encryptWeapi({
     ids: `[${id}]`,
     level,
     encodeType: "flac",
-    csrf_token: csrfToken,
+    csrf_token: normalizedCookie.csrfToken,
     e_r: false,
   });
   const body = new URLSearchParams(encrypted);
@@ -129,7 +137,8 @@ export async function fetchAuthenticatedSongUrl(
       method: "POST",
       headers: {
         "Content-Type": "application/x-www-form-urlencoded",
-        Cookie: cookie,
+        Cookie: normalizedCookie.cookie,
+        Origin: NETEASE_ORIGIN,
         Referer: `${NETEASE_ORIGIN}/`,
         "User-Agent":
           "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",

@@ -162,22 +162,34 @@ export async function fetchAuthenticatedSongUrl(
         accountPayload.profile !== null
           ? accountPayload.profile
           : null;
-      console.info("Netease account diagnostic", {
-        status: accountResponse.status,
-        code:
-          typeof accountPayload === "object" &&
-          accountPayload !== null &&
-          "code" in accountPayload
-            ? accountPayload.code
-            : null,
-        hasAccount: account !== null,
-        accountVipType:
-          account && "vipType" in account ? account.vipType : null,
-        profileVipType:
-          profile && "vipType" in profile ? profile.vipType : null,
-      });
+      console.info(
+        JSON.stringify({
+          diagnostic: "Netease account diagnostic",
+          hasMusicU: normalizedCookie.cookie
+            .split("; ")
+            .some((part) => part.startsWith("MUSIC_U=")),
+          hasCsrfToken: Boolean(normalizedCookie.csrfToken),
+          status: accountResponse.status,
+          code:
+            typeof accountPayload === "object" &&
+            accountPayload !== null &&
+            "code" in accountPayload
+              ? accountPayload.code
+              : null,
+          hasAccount: account !== null,
+          accountVipType:
+            account && "vipType" in account ? account.vipType : null,
+          profileVipType:
+            profile && "vipType" in profile ? profile.vipType : null,
+        }),
+      );
     } catch {
-      console.info("Netease account diagnostic", { requestFailed: true });
+      console.info(
+        JSON.stringify({
+          diagnostic: "Netease account diagnostic",
+          requestFailed: true,
+        }),
+      );
     }
   }
   const encrypted = await encryptWeapi({
@@ -209,6 +221,43 @@ export async function fetchAuthenticatedSongUrl(
     .clone()
     .json()
     .catch(() => null);
+  if (id === "1309915266") {
+    const data =
+      typeof payload === "object" &&
+      payload !== null &&
+      "data" in payload &&
+      Array.isArray(payload.data)
+        ? payload.data
+        : null;
+    const item =
+      data?.[0] && typeof data[0] === "object" ? data[0] : null;
+    const trial =
+      item && "freeTrialInfo" in item &&
+      typeof item.freeTrialInfo === "object" &&
+      item.freeTrialInfo !== null
+        ? item.freeTrialInfo
+        : null;
+    console.info(
+      JSON.stringify({
+        diagnostic: "Netease song URL diagnostic",
+        status: response.status,
+        code:
+          typeof payload === "object" &&
+          payload !== null &&
+          "code" in payload
+            ? payload.code
+            : null,
+        dataCount: data?.length ?? 0,
+        hasPlayableUrl:
+          item && "url" in item && typeof item.url === "string",
+        level: item && "level" in item ? item.level : null,
+        time: item && "time" in item ? item.time : null,
+        payed: item && "payed" in item ? item.payed : null,
+        freeTrialEnd:
+          trial && "end" in trial ? trial.end : null,
+      }),
+    );
+  }
   if (!hasPlayableUrl(payload)) return null;
 
   return new Response(response.body, {

@@ -72,7 +72,10 @@ async function encryptWeapi(data: Record<string, string | boolean>) {
     encoder.encode(JSON.stringify(data)),
     PRESET_KEY,
   );
-  const second = await encryptAesCbc(first, secretKey);
+  const second = await encryptAesCbc(
+    encoder.encode(bytesToBase64(first)),
+    secretKey,
+  );
   return {
     params: bytesToBase64(second),
     encSecKey: encryptRsaSecret(secretKey),
